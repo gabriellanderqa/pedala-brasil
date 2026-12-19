@@ -38,6 +38,13 @@
           </div>
           <button id="btn-hr">Conectar</button>
         </div>
+        <div class="device">
+          <div>
+            <b>Strava</b> <small>(opcional)</small>
+            <small id="strava-status">Desconectado</small>
+          </div>
+          <button id="btn-strava">Conectar</button>
+        </div>
         <p class="hint">Compatível com FTMS (ThinkRider, Wahoo, Tacx, Elite, Saris, Magene, JetBlack, Van Rysel…),
           Tacx FE-C via Bluetooth, Wahoo antigos e qualquer rolo com Cycling Power.</p>
         <div id="log" class="log"></div>
@@ -119,9 +126,11 @@
       <h2 id="sum-title">Pedal concluído!</h2>
       <div id="sum-stats" class="stats"></div>
       <div class="row">
-        <button id="btn-tcx" class="primary">Baixar .TCX (Strava)</button>
+        <button id="btn-strava-up" class="strava">Enviar ao Strava</button>
+        <button id="btn-tcx">Baixar .TCX</button>
         <button id="btn-home">Voltar ao início</button>
       </div>
+      <p id="sum-strava" class="hint"></p>
     </div>
   </section>
 

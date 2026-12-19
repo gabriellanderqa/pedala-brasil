@@ -1,0 +1,7 @@
+name = "pedala-brasil-strava"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://gabriellanderqa.github.io,http://localhost:5173,http://localhost:4173"
+# STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET: npx wrangler secret put <NOME>

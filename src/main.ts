@@ -8,6 +8,7 @@ import { Route, Wind, sampleRoute, smoothedGrade } from './routes/route';
 import { DEFAULT_RIDER, RiderConfig, stepSpeed, trainerWindCoefficient } from './sim/physics';
 import { Recorder } from './sim/recorder';
 import { fetchRealWind, headwind } from './sim/weather';
+import { connectStrava, disconnectStrava, handleStravaRedirect, PendingUpload, stravaAthleteName, stravaConfigured, stravaConnected, takePendingUpload, uploadToStrava } from './strava/strava';
 import { listWorlds, loadWorld, loadWorldMeta, worldRoute } from './world/data';
 import type { World3D } from './world/world3d';
 
@@ -353,6 +354,10 @@ function finishRide(completed: boolean) {
     d.querySelector('small')!.textContent = k;
     $('sum-stats').appendChild(d);
   }
+  const up = $<HTMLButtonElement>('btn-strava-up');
+  up.disabled = false;
+  up.textContent = stravaConnected() || !stravaConfigured() ? 'Enviar ao Strava' : 'Conectar e enviar ao Strava';
+  $('sum-strava').textContent = '';
   show('summary');
 }
 
@@ -374,6 +379,84 @@ $('btn-tcx').onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
+
+// ---------- Strava ----------
+function setLinkStatus(el: HTMLElement, msg: string, url?: string) {
+  el.textContent = msg;
+  if (url) {
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' Ver no Strava ↗';
+    el.appendChild(a);
+  }
+}
+
+function updateStravaUI() {
+  const btn = $<HTMLButtonElement>('btn-strava');
+  if (!stravaConfigured()) {
+    $('strava-status').textContent = 'Envio automático ainda não configurado neste site';
+    btn.disabled = true;
+    return;
+  }
+  const on = stravaConnected();
+  const who = stravaAthleteName();
+  $('strava-status').textContent = on ? `Conectado${who ? ` como ${who}` : ''}` : 'Desconectado';
+  btn.textContent = on ? 'Desconectar' : 'Conectar';
+}
+
+$('btn-strava').onclick = async () => {
+  if (stravaConnected()) {
+    if (!confirm('Desconectar o Pedala Brasil da sua conta do Strava?')) return;
+    await disconnectStrava();
+    updateStravaUI();
+    return;
+  }
+  connectStrava();
+};
+
+function rideUpload(): PendingUpload | null {
+  if (!ride) return null;
+  const tcx = ride.rec.toTcx(ride.route.name);
+  if (!tcx) return null;
+  const s = ride.rec.summary();
+  const description = [
+    `${ride.route.name} — ${ride.route.place}`,
+    `${(s.distance / 1000).toFixed(1)} km • ↑${Math.round(s.ascent)} m • ${Math.round(s.avgPower)} W médios${s.np ? ` • NP ${Math.round(s.np)} W` : ''}`,
+    'Pedalado no rolo com o Pedala Brasil 🇧🇷',
+  ].join('\n');
+  return { tcx, name: `${ride.route.name} — Pedala Brasil`, description };
+}
+
+async function sendToStrava(p: PendingUpload, status: HTMLElement, btn?: HTMLButtonElement) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await uploadToStrava(p, (m) => setLinkStatus(status, m));
+    setLinkStatus(status, res.duplicate ? 'Esta atividade já estava no Strava.' : res.activityId ? '✅ Enviada ao Strava!' : 'Enviada; o Strava ainda está processando.', res.url);
+    if (btn) btn.textContent = 'Enviado ✓';
+  } catch (e) {
+    setLinkStatus(status, `❌ ${(e as Error).message}`);
+    if (btn) btn.disabled = false;
+    updateStravaUI();
+  }
+}
+
+$('btn-strava-up').onclick = () => {
+  const p = rideUpload();
+  if (!p) { alert('Nada gravado ainda.'); return; }
+  if (!stravaConfigured()) { alert('O envio direto ainda não foi configurado neste site. Use "Baixar .TCX" e envie em strava.com/upload/select.'); return; }
+  // sem conexão: vai ao Strava autorizar; a atividade fica guardada e é enviada na volta
+  if (!stravaConnected()) { connectStrava(p); return; }
+  sendToStrava(p, $('sum-strava'), $<HTMLButtonElement>('btn-strava-up'));
+};
+
+updateStravaUI();
+handleStravaRedirect().then((res) => {
+  if (!res) return;
+  updateStravaUI();
+  if (!res.ok) { setLinkStatus($('strava-status'), `❌ ${res.error}`); return; }
+  toast('Strava conectado!');
+  const pending = takePendingUpload();
+  if (pending) sendToStrava(pending, $('strava-status'));
+});
 
 const vSlider = $<HTMLInputElement>('v-slider');
 const setVirtual = (w: number) => {

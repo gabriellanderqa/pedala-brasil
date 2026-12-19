@@ -30,6 +30,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_STRAVA_CLIENT_ID: ${{ vars.STRAVA_CLIENT_ID }}
+          VITE_STRAVA_PROXY: ${{ vars.STRAVA_PROXY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

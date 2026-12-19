@@ -98,3 +98,7 @@ label.check { flex-direction: row !important; align-items: center; gap: 8px; }
 .stats b { display: block; font-size: 22px; color: var(--amarelo); }
 .stats small { color: var(--muted); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+button.strava { background: #fc4c02; border-color: #fc4c02; color: #fff; font-weight: 600; }
+button.strava:disabled { opacity: 0.6; }
+#sum-strava a, #strava-status a { color: #fc4c02; font-weight: 600; }
