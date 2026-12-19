@@ -4,7 +4,8 @@ import { gradeColor, renderProfile } from './render/profile';
 import { renderScene } from './render/road';
 import { BUILTIN_ROUTES } from './routes/builtin';
 import { parseGpx } from './routes/gpx';
-import { Route, Wind, sampleRoute, smoothedGrade } from './routes/route';
+import { MiniMap } from './render/minimap';
+import { Route, Wind, outAndBack, sampleRoute, smoothedGrade } from './routes/route';
 import { DEFAULT_RIDER, RiderConfig, stepSpeed, trainerWindCoefficient } from './sim/physics';
 import { Recorder } from './sim/recorder';
 import { fetchRealWind, headwind } from './sim/weather';
@@ -15,9 +16,9 @@ import type { World3D } from './world/world3d';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- configurações (salvas no aparelho) ----------
-interface Settings { riderKg: number; bikeKg: number; ftp: number; cda: number; difficulty: number; realWind: boolean }
+interface Settings { riderKg: number; bikeKg: number; ftp: number; cda: number; difficulty: number; realWind: boolean; outBack: boolean; miniMap: boolean }
 const SETTINGS_KEY = 'pedala-brasil:settings';
-const settings: Settings = { riderKg: 75, bikeKg: 9, ftp: 220, cda: 0.32, difficulty: 70, realWind: false };
+const settings: Settings = { riderKg: 75, bikeKg: 9, ftp: 220, cda: 0.32, difficulty: 70, realWind: false, outBack: true, miniMap: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* sem storage */ }
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
 
@@ -42,6 +43,9 @@ function bindSettings() {
   const rw = $<HTMLInputElement>('cfg-realwind');
   rw.checked = settings.realWind;
   rw.onchange = () => { settings.realWind = rw.checked; saveSettings(); };
+  const ob = $<HTMLInputElement>('cfg-outback');
+  ob.checked = settings.outBack;
+  ob.onchange = () => { settings.outBack = ob.checked; saveSettings(); };
 }
 
 // ---------- dispositivos ----------
@@ -159,6 +163,7 @@ interface Ride {
   lastSent: string;
   lastErg: number;
   powerHist: number[];
+  lastLeg: number;
   rec: Recorder;
   virtual: ReturnType<typeof createVirtualTrainer> | null;
   finished: boolean;
@@ -178,20 +183,27 @@ function toast(msg: string) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
-async function startRide(route: Route) {
+const miniCanvas = $<HTMLCanvasElement>('minimap');
+const mctx = miniCanvas.getContext('2d')!;
+let miniMap: MiniMap | null = null;
+miniCanvas.classList.toggle('mini', !settings.miniMap);
+miniCanvas.onclick = () => { settings.miniMap = !settings.miniMap; saveSettings(); miniCanvas.classList.toggle('mini', !settings.miniMap); resize(); };
+
+async function startRide(base: Route) {
+  // treino por tempo: rota de ponto a ponto vira ida e volta
+  const route = !base.loop && settings.outBack ? outAndBack(base) : base;
   const virtual = trainer ? null : createVirtualTrainer();
   ride = {
     route,
     rider: { ...DEFAULT_RIDER, riderKg: settings.riderKg, bikeKg: settings.bikeKg, cda: settings.cda, crr: route.surfaceCrr ?? DEFAULT_RIDER.crr },
     wind: { ...route.defaultWind },
     v: 0, dist: 0, movingTime: 0, crank: 0, paused: false,
-    lastSecond: 0, lastSent: '', lastErg: -1, powerHist: [],
+    lastSecond: 0, lastSent: '', lastErg: -1, powerHist: [], lastLeg: 0,
     rec: new Recorder(), virtual, finished: false, lastKmToast: 0,
   };
   $('virtual-ctrl').classList.toggle('hidden', !virtual);
   $<HTMLInputElement>('v-slider').value = '150';
   $('v-power').textContent = '150';
-  $('m-total').textContent = (route.distance / 1000).toFixed(1);
   $<HTMLInputElement>('erg-on').checked = false;
   show('ride');
   world3d?.dispose();
@@ -199,10 +211,13 @@ async function startRide(route: Route) {
   scene.classList.toggle('hidden', !!route.world);
   scene3d.classList.toggle('hidden', !route.world);
   $('attribution').classList.toggle('hidden', !route.world);
+  miniMap = route.world ? null : new MiniMap(route);
   if (route.world) {
     const [{ World3D }, w] = await Promise.all([import('./world/world3d'), loadWorld(route.world)]);
     if (ride?.route !== route) return;
     world3d = new World3D(scene3d, w);
+    world3d.outBack = route.outBack ?? 0;
+    miniMap = new MiniMap(route, w);
     $('attribution').textContent = w.data.attribution;
   }
   resize();
@@ -303,6 +318,7 @@ function tick(r: Ride, dt: number, now: number) {
     $('m-cad').textContent = String(Math.round(cadence));
     $('m-hr').textContent = hr ? String(hr) : '--';
     $('m-time').textContent = fmtTime(r.movingTime);
+    $('m-leg').textContent = legText(route, r.dist);
     $('m-ascent').textContent = String(Math.round(r.rec.summary().ascent));
     $('m-ele').textContent = String(Math.round(here.ele));
     const ahead = smoothedGrade(route, r.dist + 250, 500);
@@ -325,6 +341,30 @@ function tick(r: Ride, dt: number, now: number) {
   if (route.world) world3d?.render(r.dist, r.crank, r.v);
   else renderScene(sctx, scene.width, scene.height, route, { distance: r.dist, crankAngle: r.crank, speedMs: r.v, windHead: head });
   renderProfile(pctx, prof.width, prof.height, route, r.dist);
+  miniMap?.draw(mctx, miniCanvas.width, miniCanvas.height, r.dist);
+
+  // avisos de retorno na ida e volta / nova volta no circuito
+  const leg = Math.floor(r.dist / (route.outBack ?? route.distance));
+  if (leg > r.lastLeg) {
+    r.lastLeg = leg;
+    if (route.outBack) toast(leg % 2 ? '↩ Retorno! Voltando pelo mesmo caminho' : '🔁 De volta à largada — bora mais uma!');
+    else toast(`🔁 Volta ${leg + 1}`);
+  }
+}
+
+/** "Ida • 5,6 de 11,0 km", "Volta • faltam 3,2 km", "Volta 2 • 4,1 de 10,8 km"… */
+function legText(route: Route, dist: number) {
+  const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
+  if (route.outBack) {
+    const L = route.outBack, p = dist % (2 * L), n = Math.floor(dist / (2 * L));
+    const rep = n ? ` ${n + 1}` : '';
+    return p <= L ? `Ida${rep} • ${km(p)} de ${km(L)} km` : `Volta${rep} • faltam ${km(2 * L - p)} km`;
+  }
+  if (route.loop) {
+    const n = Math.floor(dist / route.distance);
+    return `Volta ${n + 1} • ${km(dist % route.distance)} de ${km(route.distance)} km`;
+  }
+  return `${km(dist)} de ${km(route.distance)} km`;
 }
 
 function finishRide(completed: boolean) {
@@ -479,6 +519,8 @@ function resize() {
   scene.height = Math.round(scene.clientHeight * dpr);
   prof.width = Math.round(prof.clientWidth * dpr);
   prof.height = Math.round(prof.clientHeight * dpr);
+  miniCanvas.width = Math.round(miniCanvas.clientWidth * dpr);
+  miniCanvas.height = Math.round(miniCanvas.clientHeight * dpr);
   world3d?.resize();
 }
 window.addEventListener('resize', resize);

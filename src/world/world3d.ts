@@ -87,6 +87,9 @@ export class World3D {
   private terrain: Terrain;
   private firstFrame = true;
   private lastDist = 0;
+  /** Ida e volta: comprimento da ida em metros (0 = desligado). */
+  outBack = 0;
+  private lastFwd = new THREE.Vector3(0, 0, 1);
   private lookY = 0;
   private firstLook = true;
   private lastT = performance.now();
@@ -168,6 +171,14 @@ export class World3D {
     return out.set(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t + 0.05, a[1] + (b[1] - a[1]) * t);
   }
 
+  /** Na ida e volta, converte a distância pedalada em posição na estrada (volta pelo mesmo caminho). */
+  private along(d: number) {
+    const L = this.outBack;
+    if (!L) return d;
+    const p = ((d % (2 * L)) + 2 * L) % (2 * L);
+    return p <= L ? p : 2 * L - p;
+  }
+
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
@@ -180,33 +191,40 @@ export class World3D {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.lastT) / 1000);
     this.lastT = now;
-    if (!this.loop) distance = Math.min(distance, this.length);
+    if (!this.loop && !this.outBack) distance = Math.min(distance, this.length);
     if (Math.abs(distance - this.lastDist) > 40) this.firstFrame = this.firstLook = true; // salto: reposiciona a câmera
     this.lastDist = distance;
 
-    const pos = this.roadAt(distance);
-    const ahead = this.roadAt(distance + 2.5);
-    const fwd = new THREE.Vector3().subVectors(ahead, pos).setY(0).normalize();
+    const pos = this.roadAt(this.along(distance));
+    const ahead = this.roadAt(this.along(distance + 2.5));
+    const fwd = new THREE.Vector3().subVectors(ahead, pos).setY(0);
+    if (fwd.lengthSq() < 1e-4) fwd.copy(this.lastFwd); // bem no ponto de retorno
+    fwd.normalize();
+    this.lastFwd.copy(fwd);
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const riderPos = pos.clone().addScaledVector(right, this.riderOffset);
     this.rider.group.position.copy(riderPos);
     // a bike inclina junto com a rampa
-    const slope = new THREE.Vector3().subVectors(ahead, pos).normalize();
+    const slope = new THREE.Vector3().subVectors(ahead, pos);
+    if (slope.lengthSq() < 1e-4) slope.copy(fwd);
+    slope.normalize();
     this.rider.group.lookAt(riderPos.clone().add(slope));
     this.rider.pedal(crank, speedMs, dt);
 
     // câmera de perseguição: segue a direção do ciclista suavizada (abre nos cotovelos)
     // e nunca fica abaixo do terreno
     const turn = this.firstFrame ? 1 : 1 - Math.exp(-dt * 2.5);
+    // no retorno a direção inverte: gira a câmera por um lado em vez de passar por cima do ciclista
+    if (this.camFwd.dot(fwd) < -0.8) this.camFwd.addScaledVector(right, 0.4);
     this.camFwd.lerp(fwd, turn).setY(0).normalize();
     const want = riderPos.clone().addScaledVector(this.camFwd, -6.5);
     // altura medida na própria estrada atrás do ciclista: na subida a câmera fica "na rampa" e a vê de baixo
-    want.y = Math.max(this.roadAt(distance - 6.5).y + 2.3, this.terrain.height(want.x, want.z) + 1.5);
+    want.y = Math.max(this.roadAt(this.along(distance - 6.5)).y + 2.3, this.terrain.height(want.x, want.z) + 1.5);
     this.camPos.lerp(want, this.firstFrame ? 1 : 1 - Math.exp(-dt * 6));
     this.firstFrame = false;
     this.camera.position.copy(this.camPos);
     // olha para o ponto da estrada 12 m à frente: a câmera levanta nas subidas e baixa nas descidas
-    const lookY = this.roadAt(distance + 12).y + 1.1;
+    const lookY = this.roadAt(this.along(distance + 12)).y + 1.1;
     this.lookY = this.firstLook ? lookY : this.lookY + (lookY - this.lookY) * (1 - Math.exp(-dt * 4));
     this.firstLook = false;
     this.camera.lookAt(riderPos.clone().addScaledVector(this.camFwd, 12).setY(this.lookY));

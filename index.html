@@ -68,6 +68,7 @@
             <input id="cfg-diff" type="range" min="0" max="100" step="5" />
           </label>
           <label class="wide check"><input id="cfg-realwind" type="checkbox" /> Usar vento real do local agora (Open-Meteo)</label>
+          <label class="wide check"><input id="cfg-outback" type="checkbox" /> Ida e volta: ao chegar ao fim, fazer o retorno e seguir pedalando (treino por tempo)</label>
         </div>
       </div>
     </div>
@@ -91,14 +92,16 @@
       <div class="metric"><span id="m-cad">0</span><small>rpm</small></div>
       <div class="metric"><span id="m-hr">--</span><small>bpm</small></div>
       <div class="metric"><span id="m-speed">0.0</span><small>km/h</small></div>
+      <div class="metric"><span id="m-time">0:00</span><small>tempo</small></div>
+      <div class="metric"><span id="m-dist">0.00</span><small>km</small></div>
     </div>
     <div class="hud side">
       <div class="grade" id="m-grade">0.0%</div>
       <div class="wind"><div id="wind-arrow">➤</div><span id="m-wind">0 km/h</span></div>
-      <div class="small"><b id="m-dist">0.0</b> / <span id="m-total">0</span> km</div>
-      <div class="small">⏱ <b id="m-time">0:00</b></div>
+      <div class="small" id="m-leg"></div>
       <div class="small">⛰ <b id="m-ascent">0</b> m • <span id="m-ele">0</span> m alt.</div>
       <div class="small" id="m-ahead"></div>
+      <canvas id="minimap" title="Toque para esconder/mostrar"></canvas>
     </div>
     <div class="hud bottom">
       <div id="attribution" class="attribution hidden"></div>

@@ -42,22 +42,19 @@ function drawOverview(c: CanvasRenderingContext2D, X: number, Y: number, W: numb
   let min = Infinity, max = -Infinity;
   for (const p of pts) { min = Math.min(min, p.ele); max = Math.max(max, p.ele); }
   const range = Math.max(40, max - min);
-  const top = Y + 18 * dpr, bottom = Y + H - 4 * dpr;
-  const yOf = (e: number) => bottom - ((e - min) / range) * (bottom - top);
-  const cols = Math.max(2, Math.floor(W / dpr));
+  const dX = 4 * dpr, dY = 6 * dpr;
+  const top = Y + 18 * dpr + dY, bottom = Y + H - 2 * dpr;
+  const yOf = (e: number) => bottom - 3 * dpr - ((e - min) / range) * (bottom - 3 * dpr - top);
+  const cols = Math.max(2, Math.floor(W / (2 * dpr)));
   const per = route.distance / cols;
-  for (let i = 0; i < cols; i++) {
-    const a = sampleRoute(route, i * per).ele, b = sampleRoute(route, (i + 1) * per).ele;
-    c.fillStyle = gradeColor(((b - a) / per) * 100);
-    const x = X + (i / cols) * W, y = yOf(a);
-    c.fillRect(x, y, W / cols + 0.6, Y + H - y);
-  }
+  const eles = Array.from({ length: cols + 1 }, (_, i) => sampleRoute(route, i * per).ele);
+  ribbon(c, cols, (i) => X + (i / cols) * (W - dX), (i) => yOf(eles[i]), (i) => gradeColor(((eles[i + 1] - eles[i]) / per) * 100), bottom, dX, dY, () => 1, dpr);
   label(c, `Rota • ${(route.distance / 1000).toFixed(1)} km`, X + 4 * dpr, Y + 3 * dpr, 11 * dpr);
   if (d < 0) return;
-  const x = X + (d / route.distance) * W;
+  const x = X + (d / route.distance) * (W - dX);
   c.fillStyle = '#fff';
-  c.fillRect(x - dpr, Y, 2 * dpr, H);
-  dot(c, x, yOf(sampleRoute(route, d).ele), 4 * dpr);
+  c.fillRect(x - dpr, Y + 16 * dpr, 2 * dpr, H - 16 * dpr);
+  dot(c, x + dX / 2, yOf(sampleRoute(route, d).ele) - dY / 2, 4 * dpr);
 }
 
 /** Próximos 2 km ampliados, com o percentual de cada trecho de 250 m. */
@@ -77,37 +74,22 @@ function drawAhead(c: CanvasRenderingContext2D, X: number, Y: number, W: number,
   const range = Math.max(25, max - min);
   const mid = (min + max) / 2;
   const lo = mid - range / 2;
-  const top = Y + 30 * dpr, bottom = Y + H - 4 * dpr;
-  const yOf = (e: number) => bottom - ((e - lo) / range) * (bottom - top);
-  const xOf = (m: number) => X + ((m - start) / span) * W;
+  const dX = 10 * dpr, dY = 12 * dpr; // profundidade da faixa (vista um pouco de cima)
+  const top = Y + 30 * dpr + dY, bottom = Y + H - 2 * dpr;
+  const yOf = (e: number) => bottom - 4 * dpr - ((e - lo) / range) * (bottom - 4 * dpr - top);
+  const xOf = (m: number) => X + ((m - start) / span) * (W - dX);
 
   c.fillStyle = 'rgba(255,255,255,.04)';
   c.fillRect(X, Y, W, H);
 
-  // área colorida pela inclinação local
-  const cols = Math.max(2, Math.floor(W / (2 * dpr)));
+  // relevo em 3D: a estrada vista de lado e um pouco de cima, subindo e descendo
+  const cols = Math.max(2, Math.floor((W - dX) / (3 * dpr)));
   const per = span / cols;
-  for (let i = 0; i < cols; i++) {
-    const m = start + i * per;
-    if (m > end) break;
-    const a = eleAt(m), b = eleAt(m + per);
-    c.fillStyle = gradeColor(((b - a) / per) * 100);
-    c.globalAlpha = m < dist ? 0.45 : 1;
-    const x = xOf(m), y = Math.min(yOf(a), yOf(b));
-    c.fillRect(x, y, W / cols + 0.8, Y + H - y);
-  }
-  c.globalAlpha = 1;
-
-  // contorno
-  c.beginPath();
-  for (let m = start; m <= start + span; m += per) {
-    if (m > end) break;
-    const x = xOf(m), y = yOf(eleAt(m));
-    if (m === start) c.moveTo(x, y); else c.lineTo(x, y);
-  }
-  c.strokeStyle = 'rgba(255,255,255,.9)';
-  c.lineWidth = 1.5 * dpr;
-  c.stroke();
+  let n = cols;
+  while (n > 1 && start + n * per > end) n--;
+  const eles = Array.from({ length: n + 1 }, (_, i) => eleAt(start + i * per));
+  ribbon(c, n, (i) => xOf(start + i * per), (i) => yOf(eles[i]), (i) => gradeColor(((eles[i + 1] - eles[i]) / per) * 100),
+    bottom, dX, dY, (i) => (start + i * per < dist ? 0.45 : 1), dpr);
 
   // inclinação média de cada trecho de 250 m e marcas de distância
   const seg = AHEAD / 8;
@@ -143,7 +125,7 @@ function drawAhead(c: CanvasRenderingContext2D, X: number, Y: number, W: number,
   const x = xOf(dist);
   c.fillStyle = 'rgba(255,255,255,.8)';
   c.fillRect(x - dpr / 2, Y + 30 * dpr, dpr, H - 30 * dpr);
-  dot(c, x, yOf(eleAt(dist)), 5 * dpr);
+  dot(c, x + dX / 2, yOf(eleAt(dist)) - dY / 2, 5 * dpr);
 }
 
 function dot(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -154,4 +136,69 @@ function dot(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.strokeStyle = '#002776';
   c.lineWidth = r / 2.5;
   c.stroke();
+}
+
+const shadeCache = new Map<string, string>();
+/** Mistura a cor com branco (t > 0) ou preto (t < 0). */
+function shade(hex: string, t: number) {
+  const key = hex + t;
+  let v = shadeCache.get(key);
+  if (!v) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [n >> 16, (n >> 8) & 255, n & 255].map((x) => Math.round(t > 0 ? x + (255 - x) * t : x * (1 + t)));
+    v = `rgb(${ch.join(',')})`;
+    shadeCache.set(key, v);
+  }
+  return v;
+}
+
+/**
+ * Altimetria como uma faixa em 3D: o topo é a pista (vista de cima, mais clara) e a frente é o
+ * paredão de terra embaixo dela, ambos coloridos pela inclinação.
+ */
+function ribbon(
+  c: CanvasRenderingContext2D, n: number, xAt: (i: number) => number, yAt: (i: number) => number,
+  colorAt: (i: number) => string, bottom: number, dX: number, dY: number, alphaAt: (i: number) => number, dpr: number,
+) {
+  // topo (pista)
+  for (let i = 0; i < n; i++) {
+    const x0 = xAt(i), x1 = xAt(i + 1) + 0.6, y0 = yAt(i), y1 = yAt(i + 1);
+    c.globalAlpha = alphaAt(i);
+    c.fillStyle = shade(colorAt(i), y1 < y0 - 0.2 ? 0.15 : 0.35); // subida: topo um pouco mais escuro
+    c.beginPath();
+    c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x1 + dX, y1 - dY); c.lineTo(x0 + dX, y0 - dY);
+    c.closePath(); c.fill();
+  }
+  // frente (encosta)
+  for (let i = 0; i < n; i++) {
+    const x0 = xAt(i), x1 = xAt(i + 1) + 0.6, y0 = yAt(i), y1 = yAt(i + 1);
+    c.globalAlpha = alphaAt(i);
+    c.fillStyle = shade(colorAt(i), -0.12);
+    c.beginPath();
+    c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x1, bottom); c.lineTo(x0, bottom);
+    c.closePath(); c.fill();
+  }
+  c.globalAlpha = 1;
+  // escurece a base da encosta, dando volume
+  const grad = c.createLinearGradient(0, bottom - (bottom - Math.min(yAt(0), yAt(n))) , 0, bottom);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,.45)');
+  c.fillStyle = grad;
+  c.beginPath();
+  c.moveTo(xAt(0), bottom);
+  for (let i = 0; i <= n; i++) c.lineTo(xAt(i), yAt(i));
+  c.lineTo(xAt(n), bottom);
+  c.closePath(); c.fill();
+  // bordas da pista
+  const edge = (ox: number, oy: number, color: string, w: number) => {
+    c.beginPath();
+    for (let i = 0; i <= n; i++) { const x = xAt(i) + ox, y = yAt(i) + oy; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.strokeStyle = color; c.lineWidth = w; c.stroke();
+  };
+  edge(dX, -dY, 'rgba(255,255,255,.45)', dpr);
+  edge(0, 0, 'rgba(255,255,255,.95)', 1.5 * dpr);
+  // lateral direita (fecha o bloco)
+  const xe = xAt(n), ye = yAt(n);
+  c.fillStyle = 'rgba(0,0,0,.35)';
+  c.beginPath(); c.moveTo(xe, ye); c.lineTo(xe + dX, ye - dY); c.lineTo(xe + dX, bottom - dY); c.lineTo(xe, bottom); c.closePath(); c.fill();
 }

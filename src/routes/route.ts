@@ -31,6 +31,8 @@ export interface Route {
   ascent: number;
   descent: number;
   world?: string; // id do mundo 3D (public/worlds/<id>) — se houver, usa o motor 3D
+  /** Ida e volta: comprimento só da ida (a rota tem o dobro e é tratada como circuito). */
+  outBack?: number;
 }
 
 export const STEP = 10;
@@ -97,4 +99,20 @@ export function smooth(values: number[], radius: number): number[] {
     out[i] = sum / n;
   }
   return out;
+}
+
+/**
+ * Transforma uma rota de ponto a ponto em ida e volta: ao chegar ao fim, faz o retorno pelo mesmo
+ * caminho e, de volta ao início, recomeça. Treino no rolo costuma ser por tempo, não por trecho.
+ */
+export function outAndBack(r: Route): Route {
+  const L = r.distance;
+  const back = r.points.slice(0, -1).reverse().map((p) => ({
+    ...p,
+    d: 2 * L - p.d,
+    heading: (p.heading + 180) % 360,
+    curve: -p.curve,
+  }));
+  const points = [...r.points, ...back];
+  return { ...r, points, loop: true, outBack: L, ...finalizeStats(points) };
 }
