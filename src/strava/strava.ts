@@ -48,7 +48,8 @@ export function connectStrava(pending?: PendingUpload) {
     redirect_uri: redirectUri(),
     response_type: 'code',
     approval_prompt: 'auto',
-    scope: 'read,activity:write',
+    // inclui as permissões de leitura para não reduzir o acesso de outro projeto que use o mesmo app do Strava
+    scope: 'read,activity:read_all,profile:read_all,activity:write',
     state,
   });
   location.assign(`https://www.strava.com/oauth/authorize?${q}`);
