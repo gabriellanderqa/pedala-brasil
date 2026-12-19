@@ -85,8 +85,9 @@ pequeno intermediário em `strava-worker/`, que roda grátis na Vercel (ou no Cl
    O endereço fica algo como `https://pedala-brasil-strava.vercel.app`. Para conferir, abra
    `<endereço>/x` no navegador: deve aparecer `Origem não permitida`, sinal de que está no ar.
    (No Cloudflare Workers: crie um worker, cole `strava-worker/worker.js` e cadastre as mesmas variáveis.)
-3. **Site:** no GitHub, em *Settings → Secrets and variables → Actions → Variables*, crie as variáveis
-   `STRAVA_CLIENT_ID` e `STRAVA_PROXY` (o endereço do intermediário) e rode de novo o workflow de publicação.
+3. **Site:** o Client ID e o endereço do intermediário ficam em `src/strava/strava.ts`. Para usar outros
+   sem mexer no código, crie as variáveis `STRAVA_CLIENT_ID` e `STRAVA_PROXY` no GitHub, em
+   *Settings → Secrets and variables → Actions → Variables*.
 
 Para testar localmente: `VITE_STRAVA_CLIENT_ID=... VITE_STRAVA_PROXY=... npm run dev`
 (inclua `http://localhost:5173` em `ALLOWED_ORIGINS`; o Strava aceita `localhost` como retorno).
@@ -148,6 +149,6 @@ src/main.ts     telas, loop de simulação e integração
 - [x] Mundos 3D para todas as rotas do app
 - [ ] Mundo 3D para GPX importado
 - [ ] Treinos estruturados (importar .zwo/.erg/.mrc) e planos de treino
-- [x] Envio direto ao Strava (OAuth, falta configurar o app e o worker)
+- [x] Envio direto ao Strava (OAuth)
 - [ ] Multiplayer, grupos e eventos; vácuo (drafting) atrás de outros ciclistas
 - [ ] Ajuste de inclinação máxima e descidas mais suaves por modelo de rolo

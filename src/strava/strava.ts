@@ -1,9 +1,9 @@
 // Envio de atividades ao Strava (OAuth + upload de TCX), via o worker em strava-worker/.
 
 /** Número do app em strava.com/settings/api (é público, pode ficar no código). */
-const CLIENT_ID: string = import.meta.env.VITE_STRAVA_CLIENT_ID ?? '';
+const CLIENT_ID: string = import.meta.env.VITE_STRAVA_CLIENT_ID || '273338';
 /** Endereço do worker que guarda o segredo do app, ex.: https://pedala-brasil-strava.<conta>.workers.dev */
-const PROXY: string = (import.meta.env.VITE_STRAVA_PROXY ?? '').replace(/\/$/, '');
+const PROXY: string = (import.meta.env.VITE_STRAVA_PROXY || 'https://pedala-brasil-strava.vercel.app').replace(/\/$/, '');
 
 const TOKENS_KEY = 'pedala.strava';
 const PENDING_KEY = 'pedala.strava.pending';
