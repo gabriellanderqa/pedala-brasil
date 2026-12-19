@@ -67,25 +67,31 @@ cadência, FC, altimetria e o traçado da rota no mapa. Na primeira vez, o app p
 do Strava e, na volta, envia o pedal que estava esperando.
 
 O Strava exige uma chave secreta para conectar contas, e ela não pode ficar no site. Por isso existe um
-pequeno intermediário em `strava-worker/worker.js`, que roda grátis no Cloudflare Workers. Configuração:
+pequeno intermediário em `strava-worker/`, que roda grátis na Vercel (ou no Cloudflare Workers). Configuração:
 
-1. **App no Strava:** em <https://www.strava.com/settings/api>, crie um app com
+1. **App no Strava:** em <https://www.strava.com/settings/api>, use (ou crie) um app com
    *Authorization Callback Domain* = `gabriellanderqa.github.io`. Anote o **Client ID** e o **Client Secret**.
-2. **Worker na Cloudflare:** em <https://dash.cloudflare.com>, vá em *Workers & Pages → Create → Worker*,
-   dê o nome `pedala-brasil-strava`, clique em *Deploy*, depois em *Edit code*, cole o conteúdo de
-   `strava-worker/worker.js` e faça o *Deploy* de novo. Em *Settings → Variables and Secrets*, adicione:
-   - `STRAVA_CLIENT_ID` (texto): o Client ID;
-   - `STRAVA_CLIENT_SECRET` (**Secret**): o Client Secret;
-   - `ALLOWED_ORIGINS` (texto): `https://gabriellanderqa.github.io`.
-   Anote o endereço do worker (algo como `https://pedala-brasil-strava.<sua-conta>.workers.dev`).
-   (Quem preferir a linha de comando: `cd strava-worker && npx wrangler deploy` e `npx wrangler secret put ...`.)
+   O mesmo app pode servir a outros projetos que usam `localhost` como retorno: o app pede também as
+   permissões de leitura (`activity:read_all`, `profile:read_all`) para não reduzir o acesso deles.
+2. **Intermediário na Vercel:** em <https://vercel.com/new>, importe este repositório e, antes do *Deploy*:
+   - *Project Name*: `pedala-brasil-strava`;
+   - *Root Directory*: `strava-worker`;
+   - *Framework Preset*: `Other`;
+   - *Environment Variables*:
+     - `STRAVA_CLIENT_ID`: o Client ID;
+     - `STRAVA_CLIENT_SECRET`: o Client Secret;
+     - `ALLOWED_ORIGINS`: `https://gabriellanderqa.github.io`.
+
+   O endereço fica algo como `https://pedala-brasil-strava.vercel.app`. Para conferir, abra
+   `<endereço>/x` no navegador: deve aparecer `Origem não permitida`, sinal de que está no ar.
+   (No Cloudflare Workers: crie um worker, cole `strava-worker/worker.js` e cadastre as mesmas variáveis.)
 3. **Site:** no GitHub, em *Settings → Secrets and variables → Actions → Variables*, crie as variáveis
-   `STRAVA_CLIENT_ID` e `STRAVA_PROXY` (o endereço do worker) e rode de novo o workflow de publicação.
+   `STRAVA_CLIENT_ID` e `STRAVA_PROXY` (o endereço do intermediário) e rode de novo o workflow de publicação.
 
 Para testar localmente: `VITE_STRAVA_CLIENT_ID=... VITE_STRAVA_PROXY=... npm run dev`
 (inclua `http://localhost:5173` em `ALLOWED_ORIGINS`; o Strava aceita `localhost` como retorno).
 
-Um app novo no Strava aceita só 1 atleta conectado (o dono). Para liberar para outras pessoas, é preciso
+Um app no Strava em modo pessoal aceita só 1 atleta conectado. Para liberar para outras pessoas, é preciso
 pedir a revisão do app ao Strava.
 
 ## Mundos 3D com dados reais
@@ -128,7 +134,7 @@ src/routes/     modelo de rota, rotas brasileiras, importador GPX
 src/render/     estrada pseudo-3D (2D) e altimetria
 src/world/      mundos 3D com relevo e estrada reais (Three.js)
 src/strava/     envio de atividades ao Strava
-strava-worker/  intermediário do Strava (Cloudflare Workers)
+strava-worker/  intermediário do Strava (Vercel ou Cloudflare Workers)
 scripts/        geração dos mundos 3D a partir de OSM + relevo de satélite
 src/main.ts     telas, loop de simulação e integração
 ```

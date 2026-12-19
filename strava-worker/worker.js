@@ -1,4 +1,5 @@
-// Pedala Brasil — intermediário para a API do Strava (Cloudflare Workers).
+// Pedala Brasil — intermediário para a API do Strava (roda na Vercel via api/strava.js,
+// ou direto no Cloudflare Workers).
 //
 // O Strava exige o "client secret" para trocar o código de autorização por tokens, e ele
 // não pode ficar no site (qualquer um veria). Este worker guarda o segredo e repassa ao

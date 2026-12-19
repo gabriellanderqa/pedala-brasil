@@ -1,0 +1,6 @@
+{
+  "name": "pedala-brasil-strava",
+  "private": true,
+  "type": "module",
+  "description": "Intermediário do Pedala Brasil para a API do Strava (Vercel ou Cloudflare Workers)"
+}
