@@ -142,6 +142,6 @@ src/main.ts     telas, loop de simulação e integração
 - [x] Mundos 3D para todas as rotas do app
 - [ ] Mundo 3D para GPX importado
 - [ ] Treinos estruturados (importar .zwo/.erg/.mrc) e planos de treino
-- [ ] Envio automático ao Strava (OAuth)
+- [x] Envio direto ao Strava (OAuth, falta configurar o app e o worker)
 - [ ] Multiplayer, grupos e eventos; vácuo (drafting) atrás de outros ciclistas
 - [ ] Ajuste de inclinação máxima e descidas mais suaves por modelo de rolo
