@@ -8,7 +8,7 @@ import { Route, Wind, sampleRoute, smoothedGrade } from './routes/route';
 import { DEFAULT_RIDER, RiderConfig, stepSpeed, trainerWindCoefficient } from './sim/physics';
 import { Recorder } from './sim/recorder';
 import { fetchRealWind, headwind } from './sim/weather';
-import { loadWorld, worldRoute } from './world/data';
+import { listWorlds, loadWorld, loadWorldMeta, worldRoute } from './world/data';
 import type { World3D } from './world/world3d';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -127,11 +127,15 @@ $<HTMLInputElement>('gpx-file').onchange = async (e) => {
 };
 
 // mundos 3D com relevo e estrada reais
-for (const id of ['rio-do-rastro']) {
-  loadWorld(id)
-    .then((w) => { routes.unshift(worldRoute(w.data)); renderRouteList(); })
-    .catch((e) => log(`Mundo 3D ${id} indisponível: ${e.message}`));
-}
+// substitui cada rota aproximada pela versão com o mundo 3D, quando existir
+listWorlds()
+  .then((ids) => Promise.all(ids.map((id) => loadWorldMeta(id).then((meta) => {
+    const r = worldRoute(meta);
+    const i = routes.findIndex((x) => x.id === meta.baseId);
+    if (i >= 0) routes[i] = r; else routes.unshift(r);
+  }).catch((e) => log(`Mundo 3D ${id} indisponível: ${e.message}`)))))
+  .then(() => renderRouteList())
+  .catch((e) => log(`Mundos 3D indisponíveis: ${e.message}`));
 
 // ---------- pedalada ----------
 const scene = $<HTMLCanvasElement>('scene');

@@ -62,11 +62,11 @@ TrainingPeaks ou intervals.icu.
 
 ## Mundos 3D com dados reais
 
-A rota **Serra do Rio do Rastro (3D real)** é gerada a partir de dados abertos:
+As 8 rotas do app têm um mundo 3D gerado a partir de dados abertos:
 
 - **Traçado da estrada:** OpenStreetMap (via roteador OSRM), © colaboradores do OpenStreetMap, licença ODbL.
 - **Relevo:** AWS Terrain Tiles (SRTM/NASA e outras fontes públicas), ~30 m de resolução.
-- **Altimetria da pista:** o relevo suavizado e limitado a 14% de inclinação. O SRTM mistura a estrada com o
+- **Altimetria da pista:** o relevo suavizado e limitado a uma inclinação máxima por rota (14% na serra). O SRTM mistura a estrada com o
   paredão nos cotovelos, e sem esse ajuste apareceriam rampas impossíveis.
 
 Para gerar ou regenerar um mundo (os arquivos vão para `public/worlds/<id>/`):
@@ -76,8 +76,20 @@ npm run build:world -- rio-do-rastro
 ```
 
 Novas rotas são cadastradas em `scripts/build-world.mjs`, com os pontos de partida e chegada e o trecho a recortar.
-O cenário 3D (`src/world/world3d.ts`, Three.js) monta o terreno, a pista com faixa dupla amarela, as defensas
-metálicas onde há precipício, a Mata Atlântica nas encostas e as araucárias e campos de altitude no planalto.
+Para gerar todos de uma vez, rode `npm run build:world` sem argumentos.
+
+Cada rota define o tipo de cenário, e o renderizador (`src/world/world3d.ts`, Three.js) monta o ambiente a partir disso:
+
+| Rota | Cenário |
+|---|---|
+| Serra do Rio do Rastro | Mata Atlântica, araucárias e campos de altitude, defensas no precipício |
+| Estrada da Graciosa | calçamento de paralelepípedo no meio da mata |
+| Vista Chinesa | mata da Tijuca, com o mar ao fundo |
+| Aterro do Flamengo | avenida de mão única, palmeiras, gramados, prédios e mar |
+| Campos do Jordão | subida da SP-123 pela Mantiqueira, com araucárias no alto |
+| Volta da USP | avenidas do campus, prédios e postes |
+| Eixo Monumental | cerrado com ipês, gramados e prédios brancos |
+| Gramado – Canela | hortênsias na beira da estrada, chalés e araucárias |
 
 ## Estrutura
 
@@ -97,7 +109,8 @@ src/main.ts     telas, loop de simulação e integração
 - [ ] ANT+ no PC (pendrive USB, via Electron/WebUSB) para rolos sem Bluetooth
 - [ ] Gerar as rotas embutidas a partir de GPX reais (com mapa do trajeto)
 - [x] Gráficos 3D (Three.js) com relevo real: protótipo na Serra do Rio do Rastro
-- [ ] Mundos 3D para as demais rotas e para GPX importado
+- [x] Mundos 3D para todas as rotas do app
+- [ ] Mundo 3D para GPX importado
 - [ ] Treinos estruturados (importar .zwo/.erg/.mrc) e planos de treino
 - [ ] Envio automático ao Strava (OAuth)
 - [ ] Multiplayer, grupos e eventos; vácuo (drafting) atrás de outros ciclistas
