@@ -30,6 +30,7 @@ export interface Route {
   distance: number;
   ascent: number;
   descent: number;
+  world?: string; // id do mundo 3D (public/worlds/<id>) — se houver, usa o motor 3D
 }
 
 export const STEP = 10;

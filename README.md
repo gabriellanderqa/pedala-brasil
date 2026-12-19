@@ -60,13 +60,34 @@ RideWithGPS; Garmin). O app calcula distância, inclinação, curvas e direção
 Ao final, baixe o **.TCX** com potência, cadência, FC e altimetria para enviar ao Strava, Garmin Connect,
 TrainingPeaks ou intervals.icu.
 
+## Mundos 3D com dados reais
+
+A rota **Serra do Rio do Rastro (3D real)** é gerada a partir de dados abertos:
+
+- **Traçado da estrada:** OpenStreetMap (via roteador OSRM), © colaboradores do OpenStreetMap, licença ODbL.
+- **Relevo:** AWS Terrain Tiles (SRTM/NASA e outras fontes públicas), ~30 m de resolução.
+- **Altimetria da pista:** o relevo suavizado e limitado a 14% de inclinação. O SRTM mistura a estrada com o
+  paredão nos cotovelos, e sem esse ajuste apareceriam rampas impossíveis.
+
+Para gerar ou regenerar um mundo (os arquivos vão para `public/worlds/<id>/`):
+
+```bash
+npm run build:world -- rio-do-rastro
+```
+
+Novas rotas são cadastradas em `scripts/build-world.mjs`, com os pontos de partida e chegada e o trecho a recortar.
+O cenário 3D (`src/world/world3d.ts`, Three.js) monta o terreno, a pista com faixa dupla amarela, as defensas
+metálicas onde há precipício, a Mata Atlântica nas encostas e as araucárias e campos de altitude no planalto.
+
 ## Estrutura
 
 ```
 src/ble/        protocolos Bluetooth (ftms, fec, cps/wahoo, manager)
 src/sim/        física, vento/clima, gravação + exportação TCX
 src/routes/     modelo de rota, rotas brasileiras, importador GPX
-src/render/     estrada pseudo-3D e altimetria
+src/render/     estrada pseudo-3D (2D) e altimetria
+src/world/      mundos 3D com relevo e estrada reais (Three.js)
+scripts/        geração dos mundos 3D a partir de OSM + relevo de satélite
 src/main.ts     telas, loop de simulação e integração
 ```
 
@@ -75,7 +96,8 @@ src/main.ts     telas, loop de simulação e integração
 - [ ] App nativo (Capacitor + `@capacitor-community/bluetooth-le`) para iOS/Android nas lojas, reaproveitando todo o código
 - [ ] ANT+ no PC (pendrive USB, via Electron/WebUSB) para rolos sem Bluetooth
 - [ ] Gerar as rotas embutidas a partir de GPX reais (com mapa do trajeto)
-- [ ] Gráficos 3D (Three.js) com cenários por região
+- [x] Gráficos 3D (Three.js) com relevo real: protótipo na Serra do Rio do Rastro
+- [ ] Mundos 3D para as demais rotas e para GPX importado
 - [ ] Treinos estruturados (importar .zwo/.erg/.mrc) e planos de treino
 - [ ] Envio automático ao Strava (OAuth)
 - [ ] Multiplayer, grupos e eventos; vácuo (drafting) atrás de outros ciclistas

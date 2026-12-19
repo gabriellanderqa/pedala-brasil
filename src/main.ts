@@ -8,6 +8,8 @@ import { Route, Wind, sampleRoute, smoothedGrade } from './routes/route';
 import { DEFAULT_RIDER, RiderConfig, stepSpeed, trainerWindCoefficient } from './sim/physics';
 import { Recorder } from './sim/recorder';
 import { fetchRealWind, headwind } from './sim/weather';
+import { loadWorld, worldRoute } from './world/data';
+import type { World3D } from './world/world3d';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -101,7 +103,7 @@ function renderRouteList() {
       <h3></h3><div class="place"></div><canvas width="400" height="46"></canvas><p></p>
       <div class="tags"><span>${(r.distance / 1000).toFixed(1)} km</span><span>↑ ${Math.round(r.ascent)} m</span>
       ${avg !== null && Math.abs(avg) > 1 ? `<span>${avg > 0 ? 'média' : 'descida'} ${avg.toFixed(1)}%</span>` : ''}
-      ${r.loop ? '<span>circuito</span>' : ''}${r.approximate ? '<span>perfil aproximado</span>' : '<span>GPS real</span>'}</div>`;
+      ${r.world ? '<span class="tag3d">3D real</span>' : ''}${r.loop ? '<span>circuito</span>' : ''}${r.approximate ? '<span>perfil aproximado</span>' : '<span>GPS real</span>'}</div>`;
     el.querySelector('h3')!.textContent = r.name;
     el.querySelector('.place')!.textContent = r.place;
     el.querySelector('p')!.textContent = r.description;
@@ -124,8 +126,17 @@ $<HTMLInputElement>('gpx-file').onchange = async (e) => {
   }
 };
 
+// mundos 3D com relevo e estrada reais
+for (const id of ['rio-do-rastro']) {
+  loadWorld(id)
+    .then((w) => { routes.unshift(worldRoute(w.data)); renderRouteList(); })
+    .catch((e) => log(`Mundo 3D ${id} indisponível: ${e.message}`));
+}
+
 // ---------- pedalada ----------
 const scene = $<HTMLCanvasElement>('scene');
+const scene3d = $<HTMLCanvasElement>('scene3d');
+let world3d: World3D | null = null;
 const sctx = scene.getContext('2d')!;
 const prof = $<HTMLCanvasElement>('profile');
 const pctx = prof.getContext('2d')!;
@@ -178,6 +189,17 @@ async function startRide(route: Route) {
   $('m-total').textContent = (route.distance / 1000).toFixed(1);
   $<HTMLInputElement>('erg-on').checked = false;
   show('ride');
+  world3d?.dispose();
+  world3d = null;
+  scene.classList.toggle('hidden', !!route.world);
+  scene3d.classList.toggle('hidden', !route.world);
+  $('attribution').classList.toggle('hidden', !route.world);
+  if (route.world) {
+    const [{ World3D }, w] = await Promise.all([import('./world/world3d'), loadWorld(route.world)]);
+    if (ride?.route !== route) return;
+    world3d = new World3D(scene3d, w);
+    $('attribution').textContent = w.data.attribution;
+  }
   resize();
   toast(route.name);
   try { wakeLock = await (navigator as any).wakeLock?.request('screen'); } catch { /* opcional */ }
@@ -295,7 +317,8 @@ function tick(r: Ride, dt: number, now: number) {
   g.textContent = `${grade.toFixed(1)}%`;
   g.style.background = gradeColor(grade);
 
-  renderScene(sctx, scene.width, scene.height, route, { distance: r.dist, crankAngle: r.crank, speedMs: r.v, windHead: head });
+  if (route.world) world3d?.render(r.dist, r.crank, r.v);
+  else renderScene(sctx, scene.width, scene.height, route, { distance: r.dist, crankAngle: r.crank, speedMs: r.v, windHead: head });
   renderProfile(pctx, prof.width, prof.height, route, r.dist);
 }
 
@@ -336,7 +359,7 @@ $('btn-pause').onclick = () => {
   $('btn-pause').textContent = ride.paused ? '▶' : '⏸';
   toast(ride.paused ? 'Pausado' : 'Bora!');
 };
-$('btn-home').onclick = () => { ride = null; show('home'); };
+$('btn-home').onclick = () => { ride = null; world3d?.dispose(); world3d = null; show('home'); };
 $('btn-tcx').onclick = () => {
   if (!ride) return;
   const xml = ride.rec.toTcx(ride.route.name);
@@ -369,6 +392,7 @@ function resize() {
   scene.height = Math.round(scene.clientHeight * dpr);
   prof.width = Math.round(prof.clientWidth * dpr);
   prof.height = Math.round(prof.clientHeight * dpr);
+  world3d?.resize();
 }
 window.addEventListener('resize', resize);
 
