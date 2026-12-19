@@ -1,1 +1,77 @@
-# pedala-brasil
+# Pedala Brasil 🇧🇷🚴
+
+Treino indoor de ciclismo, no estilo MyWhoosh/Zwift, com **rotas do Brasil**. Conecta ao rolo inteligente
+por Bluetooth e simula **subida, descida, vento, rolagem do piso e altitude**.
+
+## Como rodar
+
+```bash
+npm install
+npm run dev      # abre em http://localhost:5173 (e na rede local, para testar no celular)
+npm run build    # gera a versão de produção em dist/
+```
+
+> Web Bluetooth exige **HTTPS** (ou `localhost`). Para usar no celular, publique o `dist/` em qualquer
+> hospedagem com HTTPS (Netlify, Vercel, GitHub Pages, Cloudflare Pages) e "Adicionar à tela inicial".
+
+| Plataforma | Navegador |
+|---|---|
+| Windows / macOS / Linux / ChromeOS | Chrome ou Edge |
+| Android | Chrome |
+| iPhone / iPad | App **Bluefy** (Safari não tem Web Bluetooth); app nativo no roadmap |
+
+## Rolos compatíveis
+
+A conexão detecta o protocolo automaticamente, na ordem:
+
+1. **FTMS** (Fitness Machine Service): padrão da maioria dos rolos atuais. ThinkRider (X7, **XX Pro**, A1…),
+   Wahoo KICKR (firmware recente), Tacx, Elite, Saris, Magene, JetBlack, Van Rysel, Zycle etc.
+2. **Tacx FE-C via Bluetooth**: Tacx com firmware antigo.
+3. **Wahoo legado**: KICKR, Snap e Core antigos (característica proprietária).
+4. **Cycling Power**: qualquer rolo ou medidor de potência, só leitura (sem controle de resistência).
+
+Cinta cardíaca Bluetooth (padrão Heart Rate) também é suportada.
+
+## Como a simulação funciona
+
+- **Física** (`src/sim/physics.ts`): a potência dos pedais vira velocidade virtual considerando gravidade,
+  rolagem (asfalto ou paralelepípedo), arrasto aerodinâmico pela posição na bike, vento e densidade do ar,
+  que cai com a altitude. Nas descidas, a gravidade acelera; há "freio automático" acima de 75 km/h.
+- **Rolo (modo SIM)**: a cada segundo são enviados a inclinação (com o ajuste de "realismo"), o vento contra,
+  o Crr do piso e o coeficiente de vento. O rolo endurece na subida e alivia na descida.
+- **Modo ERG**: potência alvo fixa, para treinos estruturados.
+- **Vento**: cada rota tem um vento típico, com direção e rajadas. Opcionalmente usa o **vento real agora**
+  no local (Open-Meteo). Muda conforme a direção da estrada, então em cada curva ele pode virar contra ou a favor.
+
+## Rotas
+
+Embutidas (perfil **aproximado**, a partir de pontos-chave de altitude): Serra do Rio do Rastro (SC),
+Estrada da Graciosa – descida (PR), Vista Chinesa (RJ), Aterro do Flamengo (RJ), Campos do Jordão (SP),
+Volta da USP (SP), Eixo Monumental (DF) e Gramado–Canela (RS).
+
+Para a rota **exata**, importe um **GPX/TCX** com altitude (Strava → rota/atividade → Exportar GPX; Komoot;
+RideWithGPS; Garmin). O app calcula distância, inclinação, curvas e direção real (para o vento).
+
+Ao final, baixe o **.TCX** com potência, cadência, FC e altimetria para enviar ao Strava, Garmin Connect,
+TrainingPeaks ou intervals.icu.
+
+## Estrutura
+
+```
+src/ble/        protocolos Bluetooth (ftms, fec, cps/wahoo, manager)
+src/sim/        física, vento/clima, gravação + exportação TCX
+src/routes/     modelo de rota, rotas brasileiras, importador GPX
+src/render/     estrada pseudo-3D e altimetria
+src/main.ts     telas, loop de simulação e integração
+```
+
+## Roadmap sugerido
+
+- [ ] App nativo (Capacitor + `@capacitor-community/bluetooth-le`) para iOS/Android nas lojas, reaproveitando todo o código
+- [ ] ANT+ no PC (pendrive USB, via Electron/WebUSB) para rolos sem Bluetooth
+- [ ] Gerar as rotas embutidas a partir de GPX reais (com mapa do trajeto)
+- [ ] Gráficos 3D (Three.js) com cenários por região
+- [ ] Treinos estruturados (importar .zwo/.erg/.mrc) e planos de treino
+- [ ] Envio automático ao Strava (OAuth)
+- [ ] Multiplayer, grupos e eventos; vácuo (drafting) atrás de outros ciclistas
+- [ ] Ajuste de inclinação máxima e descidas mais suaves por modelo de rolo

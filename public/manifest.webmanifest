@@ -1,0 +1,12 @@
+{
+  "name": "Pedala Brasil",
+  "short_name": "Pedala BR",
+  "description": "Treino de ciclismo indoor com rolo inteligente nas estradas do Brasil",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1a14",
+  "theme_color": "#009c3b",
+  "lang": "pt-BR",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
