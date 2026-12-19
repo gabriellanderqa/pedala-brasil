@@ -3,6 +3,11 @@
 Treino indoor de ciclismo, no estilo MyWhoosh/Zwift, com **rotas do Brasil**. Conecta ao rolo inteligente
 por Bluetooth e simula **subida, descida, vento, rolagem do piso e altitude**.
 
+## Usar online
+
+**https://gabriellanderqa.github.io/pedala-brasil/**: abra no Chrome/Edge (PC ou Android) e conecte o rolo.
+Cada push na `main` publica uma nova versão automaticamente (`.github/workflows/pages.yml`).
+
 ## Como rodar
 
 ```bash

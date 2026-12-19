@@ -376,7 +376,7 @@ bindSettings();
 renderRouteList();
 requestAnimationFrame(frame);
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
 
 // acesso para depuração pelo console: pedala.ride
 (window as any).pedala = { get ride() { return ride; } };
