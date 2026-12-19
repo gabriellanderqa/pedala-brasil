@@ -87,6 +87,8 @@ export class World3D {
   private terrain: Terrain;
   private firstFrame = true;
   private lastDist = 0;
+  private lookY = 0;
+  private firstLook = true;
   private lastT = performance.now();
   private road: Road;
   private step: number;
@@ -179,7 +181,7 @@ export class World3D {
     const dt = Math.min(0.1, (now - this.lastT) / 1000);
     this.lastT = now;
     if (!this.loop) distance = Math.min(distance, this.length);
-    if (Math.abs(distance - this.lastDist) > 40) this.firstFrame = true; // salto: reposiciona a câmera
+    if (Math.abs(distance - this.lastDist) > 40) this.firstFrame = this.firstLook = true; // salto: reposiciona a câmera
     this.lastDist = distance;
 
     const pos = this.roadAt(distance);
@@ -188,7 +190,9 @@ export class World3D {
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const riderPos = pos.clone().addScaledVector(right, this.riderOffset);
     this.rider.group.position.copy(riderPos);
-    this.rider.group.lookAt(riderPos.clone().add(fwd));
+    // a bike inclina junto com a rampa
+    const slope = new THREE.Vector3().subVectors(ahead, pos).normalize();
+    this.rider.group.lookAt(riderPos.clone().add(slope));
     this.rider.pedal(crank, speedMs, dt);
 
     // câmera de perseguição: segue a direção do ciclista suavizada (abre nos cotovelos)
@@ -196,11 +200,16 @@ export class World3D {
     const turn = this.firstFrame ? 1 : 1 - Math.exp(-dt * 2.5);
     this.camFwd.lerp(fwd, turn).setY(0).normalize();
     const want = riderPos.clone().addScaledVector(this.camFwd, -6.5);
-    want.y = Math.max(riderPos.y + 2.3, this.terrain.height(want.x, want.z) + 1.5);
+    // altura medida na própria estrada atrás do ciclista: na subida a câmera fica "na rampa" e a vê de baixo
+    want.y = Math.max(this.roadAt(distance - 6.5).y + 2.3, this.terrain.height(want.x, want.z) + 1.5);
     this.camPos.lerp(want, this.firstFrame ? 1 : 1 - Math.exp(-dt * 6));
     this.firstFrame = false;
     this.camera.position.copy(this.camPos);
-    this.camera.lookAt(riderPos.clone().addScaledVector(this.camFwd, 9).setY(riderPos.y + 1.1));
+    // olha para o ponto da estrada 12 m à frente: a câmera levanta nas subidas e baixa nas descidas
+    const lookY = this.roadAt(distance + 12).y + 1.1;
+    this.lookY = this.firstLook ? lookY : this.lookY + (lookY - this.lookY) * (1 - Math.exp(-dt * 4));
+    this.firstLook = false;
+    this.camera.lookAt(riderPos.clone().addScaledVector(this.camFwd, 12).setY(this.lookY));
 
     // a sombra acompanha o ciclista
     this.sun.target.position.copy(riderPos);
